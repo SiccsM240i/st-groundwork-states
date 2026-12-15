@@ -14,4 +14,4 @@ Designed for the **Groundwork** preset (supports `<!-- STATES_START -->`, `<inte
 2. Click **Install Extension**.
 3. Paste the repository URL and click **Save**:
    ```text
-   [https://github.com/SiccsM240i/st-groundwork-states](https://github.com/SiccsM240i/st-groundwork-states)
+   https://github.com/SiccsM240i/st-groundwork-states
