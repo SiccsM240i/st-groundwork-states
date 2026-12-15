@@ -1,5 +1,3 @@
-# st-groundwork-states
-
 # Groundwork – Internal States Fixer
 
 A lightweight SillyTavern extension that adds a 1-click **Regenerate States** button above the chat input to generate or repair missing/incomplete `INTERNAL STATES` blocks on the last AI message—without touching or regenerating the prose.
