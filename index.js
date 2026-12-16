@@ -123,8 +123,6 @@ function buildFullStatesPrompt(lastMsgText, turnNumber) {
         "[SCENE, PROPS & ATMOSPHERE]",
         "- Atmosphere: [6-10w light/indoor temp/sound; NEVER repeat Line 1 weather]",
         "- Room & Props: [8-12w spatial layout & held items; NEVER repeat BODY SCALE]",
-        "- Pending Off-Screen: [unseen/ignored texts, calls, or active pings ONLY; NEVER copy Notebook items, else None]",
-        "- Next Turn: [6-12w concrete scene direction; if a [T] lock has Left > 30m, NEVER suggest leaving/car/home/last call, pick an in-venue shift instead]",
         "- Style Audit: [5-10w calling out 1 cliche, banned word, repeated opener, or monotone layout from this turn, or Clean]",
         "[/STATES]",
         "<!-- STATES_END -->",
