@@ -95,13 +95,43 @@ function extractStatesBlock(cleaned) {
     return "";
 }
 
-function buildFullStatesPrompt(lastMsgText, turnNumber) {
-    const proseOnly = stripStatesFromText(lastMsgText);
+function getDynamicStatesTemplate(ctx, turnNumber) {
+    try {
+        const prompts = ctx?.chatCompletionSettings?.prompts;
+        if (!Array.isArray(prompts)) return null;
 
+        const statesPrompt = prompts.find(
+            (p) => typeof p?.content === "string" && /<internal_states_module>/i.test(p.content)
+        );
+        if (!statesPrompt) return null;
+
+        const tplMatch = statesPrompt.content.match(/<!--\s*STATES_START\s*-->[\s\S]*?<!--\s*STATES_END\s*-->/i);
+        if (!tplMatch) return null;
+
+        let template = tplMatch[0];
+        if (typeof ctx.substituteParams === "function") {
+            template = ctx.substituteParams(template);
+        }
+
+        // Replace turn placeholder and strip any blank lines left by disabled optional toggles
+        template = template
+            .replace(/\[STATES\s+Turn:\s*\[ct\]\]/gi, `[STATES Turn: ${turnNumber}]`)
+            .replace(/\r\n/g, "\n")
+            .split("\n")
+            .filter((line) => line.trim() !== "")
+            .join("\n");
+
+        if (/\[STATES\s+Turn:/i.test(template) && /\[\/STATES\]/i.test(template)) {
+            return template;
+        }
+    } catch (err) {
+        console.warn("State Fixer: Could not read dynamic template from preset, using fallback.", err);
+    }
+    return null;
+}
+
+function getFallbackStatesTemplate(turnNumber) {
     return [
-        `[SYSTEM OVERRIDE: IGNORE all earlier instructions to write a [Time] header or continue the story. The story turn below is ALREADY FINISHED. Output ONLY the complete plain-text <!-- STATES_START --> [STATES Turn: ${turnNumber}] ... [/STATES] <!-- STATES_END --> block. PLAIN TEXT ONLY: ZERO HTML tags (<details>, <b>, <br>), ZERO header, ZERO prose, ZERO dialogue, ZERO code fences, ZERO extra text.]`,
-        "",
-        "Exact required template (fill all active sections including [INTERNAL THOUGHTS], terse 3-8w fragments except natural 10-40w Thoughts with NO outer quotes; output None if empty):",
         "<!-- STATES_START -->",
         `[STATES Turn: ${turnNumber}]`,
         "[NPC AGENDAS]",
@@ -123,9 +153,21 @@ function buildFullStatesPrompt(lastMsgText, turnNumber) {
         "[SCENE, PROPS & ATMOSPHERE]",
         "- Atmosphere: [6-10w light/indoor temp/sound; NEVER repeat Line 1 weather]",
         "- Room & Props: [8-12w spatial layout & held items; NEVER repeat BODY SCALE]",
-        "- Style Audit: [5-10w calling out 1 cliche, banned word, repeated opener, or monotone layout from this turn, or Clean]",
+        '- Style Audit: [Scan the reply you JUST wrote (prose + INTERNAL THOUGHTS). Quote 1 slipped trigger (lands/sternum/ribs/nobody/system-jargon) or 1 repeated posture/opener to cut next turn; write "Clean" ONLY if literally zero slipped]',
         "[/STATES]",
-        "<!-- STATES_END -->",
+        "<!-- STATES_END -->"
+    ].join("\n");
+}
+
+function buildFullStatesPrompt(ctx, lastMsgText, turnNumber) {
+    const proseOnly = stripStatesFromText(lastMsgText);
+    const activeTemplate = getDynamicStatesTemplate(ctx, turnNumber) || getFallbackStatesTemplate(turnNumber);
+
+    return [
+        `[SYSTEM OVERRIDE: IGNORE all earlier instructions to write a [Time] header or continue the story. The story turn below is ALREADY FINISHED. Output ONLY the complete plain-text <!-- STATES_START --> [STATES Turn: ${turnNumber}] ... [/STATES] <!-- STATES_END --> block. PLAIN TEXT ONLY: ZERO HTML tags (<details>, <b>, <br>), ZERO header, ZERO prose, ZERO dialogue, ZERO code fences, ZERO extra text.]`,
+        "",
+        "Exact required template (pulled from active preset; fill all active sections, terse 3-8w fragments except natural 10-40w Thoughts with NO outer quotes; output None if empty):",
+        activeTemplate,
         "",
         "Last assistant reply for reference:",
         proseOnly
@@ -207,7 +249,7 @@ async function handleFixClick() {
 
     try {
         const turnNumber = getTargetTurnNumber(info.chat, info.index, info.msg.mes);
-        const prompt = buildFullStatesPrompt(info.msg.mes, turnNumber);
+        const prompt = buildFullStatesPrompt(ctx, info.msg.mes, turnNumber);
         const raw = await ctx.generateQuietPrompt(prompt, false, false);
 
         if (myRunId !== activeRunId) return;
